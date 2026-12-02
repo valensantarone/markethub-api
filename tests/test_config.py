@@ -14,7 +14,7 @@ def test_settings_load_successfully(monkeypatch):
     assert settings.SECRET_KEY == "test-secret-key"
     assert settings.DATABASE_URL == "postgresql://test:test@localhost:5432/test"
     assert settings.ENVIRONMENT == "test"
-    assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 30
+    assert settings.ACCESS_TOKEN_EXPIRE_MINUTES == 15
     assert settings.REFRESH_TOKEN_EXPIRE_DAYS == 7
     
 def test_settings_missing_secret_key_raises_error(monkeypatch):
