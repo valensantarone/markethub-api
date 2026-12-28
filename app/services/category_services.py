@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
+from app.models.product import Product
 from app.schemas.category import CategoryCreate, CategoryUpdate
 
 
@@ -16,6 +17,9 @@ class CategoryNotFoundError(Exception):
     pass
 
 class InvalidCategoryNameError(Exception):
+    pass
+
+class CategoryHasProductsError(Exception):
     pass
 
 def generate_slug(name: str) -> str:
@@ -95,5 +99,14 @@ def update_category(db: Session, category_id: uuid.UUID, data: CategoryUpdate) -
 
 def delete_category(db: Session, category_id: uuid.UUID) -> None:
     category = get_category_by_id(db, category_id)
+
+    has_products = db.execute(
+        select(Product.id).where(Product.category_id == category_id).limit(1)
+    ).first()
+    if has_products is not None:
+        raise CategoryHasProductsError(
+            "No se puede eliminar una categoría que tiene productos asociados."
+        )
+    
     db.delete(category)
     db.commit()

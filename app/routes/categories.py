@@ -10,6 +10,7 @@ from app.models.user import User, UserRole
 from app.schemas.category import CategoryCreate, CategoryResponse, CategoryUpdate
 from app.services.category_services import (
     CategoryAlreadyExistsError,
+    CategoryHasProductsError,
     CategoryNotFoundError,
     InvalidCategoryNameError,
     create_category,
@@ -93,5 +94,10 @@ def delete_category_endpoint(
     except CategoryNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except CategoryHasProductsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
