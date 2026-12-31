@@ -60,7 +60,8 @@ def test_login_wrong_password_returns_401(client):
     )
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Credenciales inválidas."
+    assert response.json()["code"] == "UNAUTHORIZED"
+    assert response.json()["message"] == "Credenciales inválidas."
 
 
 def test_login_nonexistent_email_returns_401_with_generic_message(client):
@@ -70,7 +71,8 @@ def test_login_nonexistent_email_returns_401_with_generic_message(client):
     )
 
     assert response.status_code == 401
-    assert response.json()["detail"] == "Credenciales inválidas."
+    assert response.json()["code"] == "UNAUTHORIZED"
+    assert response.json()["message"] == "Credenciales inválidas."
 
 
 def test_login_inactive_user_returns_403(client, db_session):

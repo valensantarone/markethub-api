@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, require_role
+from app.core.error_handlers import register_exception_handlers
 from app.core.security import create_access_token, create_refresh_token, create_token
 from app.main import app
 from app.models.user import User, UserRole
@@ -23,6 +24,7 @@ def client(db_session):
 def rbac_client(db_session):
     """App de prueba aislada con rutas de ejemplo protegidas por rol."""
     test_app = FastAPI()
+    register_exception_handlers(test_app)
     test_app.dependency_overrides[get_db] = lambda: db_session
 
     @test_app.get("/only-admin")
