@@ -1,6 +1,8 @@
+import math
 import uuid
+from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.category import Category
@@ -9,6 +11,14 @@ from app.models.user import User, UserRole
 from app.schemas.product import ProductCreate, ProductUpdate
 from app.services.category_services import CategoryNotFoundError
 
+SortOption = Literal["price", "-price", "created_at", "-created_at"]
+
+SORT_MAPPING = {
+    "price": Product.price_cents.asc(),
+    "-price": Product.price_cents.desc(),
+    "created_at": Product.created_at.asc(),
+    "-created_at": Product.created_at.desc(),
+}
 
 class ProductNotFoundError(Exception):
     pass
@@ -88,3 +98,52 @@ def delete_product(db: Session, product_id: uuid.UUID, current_user: User) -> No
     
     product.is_active = False
     db.commit()
+    
+def list_products(
+    db: Session,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+    category_id: uuid.UUID | None = None,
+    seller_id: uuid.UUID | None = None,
+    min_price: int | None = None,
+    max_price: int | None = None,
+    q: str | None = None,
+    sort: SortOption = "-created_at",
+) -> dict:
+    conditions = [Product.is_active.is_(True)]
+    
+    if category_id is not None:
+        conditions.append(Product.category_id == category_id)
+    if seller_id is not None:
+        conditions.append(Product.seller_id == seller_id)
+    if min_price is not None:
+        conditions.append(Product.price_cents >= min_price)
+    if max_price is not None:
+        conditions.append(Product.price_cents <= max_price)
+    if q is not None and q.strip():
+        conditions.append(Product.name.ilike(f"%{q.strip()}%"))
+        
+    count_stmt = select(func.count()).select_from(Product).where(*conditions)
+    total = db.execute(count_stmt).scalar_one()
+    
+    offset = (page - 1) * page_size
+    order_clause = SORT_MAPPING[sort]
+    items_stmt = (
+        select(Product)
+        .where(*conditions)
+        .order_by(order_clause, Product.id.asc())
+        .offset(offset)
+        .limit(page_size)
+    )
+    items = list(db.execute(items_stmt).scalars().all())
+    
+    pages = math.ceil(total / page_size) if total > 0 else 0
+    
+    return {
+        "items": items,
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "pages": pages,
+    }
