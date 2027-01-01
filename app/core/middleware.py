@@ -5,7 +5,7 @@ from fastapi import Request, Response
 
 from app.core.logging import request_id_ctx
 
-logger = logging.getLogger("markethup.http")
+logger = logging.getLogger("markethub.http")
 
 async def request_id_middleware(request: Request, call_next) -> Response:
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())

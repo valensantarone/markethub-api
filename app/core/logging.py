@@ -13,7 +13,7 @@ def configure_logging() -> None:
     if not root_logger.handlers:
         hanlder = logging.StreamHandler()
         formatter = logging.Formatter(
-            "%(asctime)s | %(levelname)s | [request_id=%(request_id)s] | %(name)s | %(merssage)s"
+            "%(asctime)s | %(levelname)s | [request_id=%(request_id)s] | %(name)s | %(message)s"
         )
         hanlder.setFormatter(formatter)
         root_logger.addHandler(hanlder)
