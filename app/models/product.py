@@ -46,6 +46,7 @@ class Product(Base):
     )
     price_cents: Mapped[int] = mapped_column(
         Integer,
+        index=True,
         nullable=False,
     )
     stock: Mapped[int] = mapped_column(
@@ -58,11 +59,13 @@ class Product(Base):
         Boolean,
         default=True,
         server_default="true",
+        index=True,
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
+        index=True,
         nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(

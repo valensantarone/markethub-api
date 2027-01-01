@@ -1,11 +1,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_role
+from app.core.exceptions import BusinessRuleViolation
 from app.models.user import User, UserRole
 from app.schemas.product import (
     PaginatedProductsResponse,
@@ -13,10 +14,7 @@ from app.schemas.product import (
     ProductResponse,
     ProductUpdate,
 )
-from app.services.category_services import CategoryNotFoundError
 from app.services.product_service import (
-    ProductNotFoundError,
-    ProductPermissionError,
     SortOption,
     create_product,
     delete_product,
@@ -44,10 +42,7 @@ def list_products_endpoint(
     sort: SortOption = "-created_at",
 ) -> PaginatedProductsResponse:
     if min_price is not None and max_price is not None and min_price > max_price:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="El precio mínimo no puede ser mayor que el precio máximo.",
-        )
+        raise BusinessRuleViolation("El precio mínimo no puede ser mayor que el precio máximo.")
     
     return list_products(
         db,
@@ -63,13 +58,7 @@ def list_products_endpoint(
 
 @router.get("/{product_id}", response_model=ProductResponse)
 def get_product_endpoint(product_id: uuid.UUID, db: DbSession) -> ProductResponse:
-    try:
-        return get_active_product(db, product_id)
-    except ProductNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+    return get_active_product(db, product_id)
 
 @router.post("", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
 def create_product_endpoint(
@@ -77,13 +66,7 @@ def create_product_endpoint(
     db: DbSession,
     seller: SellerUser,
 ) -> ProductResponse:
-    try:
-        return create_product(db, data, seller)
-    except CategoryNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
+    return create_product(db, data, seller)
 
 @router.patch("/{product_id}", response_model=ProductResponse)
 def update_product_endpoint(
@@ -92,28 +75,7 @@ def update_product_endpoint(
     db: DbSession,
     current_user: SellerOrAdminUser,
 ) -> ProductResponse:
-    try:
-        return update_product(db, product_id, data, current_user)
-    except ProductNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    except CategoryNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    except ProductPermissionError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
-        ) from exc
+    return update_product(db, product_id, data, current_user)
         
 @router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_product_endpoint(
@@ -121,15 +83,4 @@ def delete_product_endpoint(
     db: DbSession,
     current_user: SellerOrAdminUser,
 ) -> None:
-    try:
-        delete_product(db, product_id, current_user)
-    except ProductNotFoundError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(exc),
-        ) from exc
-    except ProductPermissionError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=str(exc),
-        ) from exc
+    delete_product(db, product_id, current_user)

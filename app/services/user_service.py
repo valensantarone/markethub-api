@@ -4,6 +4,7 @@ import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import Conflict, Forbidden, Unauthorized
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -15,16 +16,16 @@ from app.models.user import User, UserRole
 from app.schemas.auth import LoginRequest, RegisterRequest
 
 
-class EmailAlreadyExistsError(Exception):
+class EmailAlreadyExistsError(Conflict):
     pass
 
-class InvalidCredentialsError(Exception):
+class InvalidCredentialsError(Unauthorized):
     pass
 
-class InactiveUserError(Exception):
+class InactiveUserError(Forbidden):
     pass
 
-class InvalidTokenError(Exception):
+class InvalidTokenError(Unauthorized):
     pass
 
 def register_user(db: Session, data: RegisterRequest) -> User:

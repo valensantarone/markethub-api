@@ -5,21 +5,22 @@ import uuid
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import BusinessRuleViolation, Conflict, NotFound
 from app.models.category import Category
 from app.models.product import Product
 from app.schemas.category import CategoryCreate, CategoryUpdate
 
 
-class CategoryAlreadyExistsError(Exception):
+class CategoryAlreadyExistsError(Conflict):
     pass
 
-class CategoryNotFoundError(Exception):
+class CategoryNotFoundError(NotFound):
     pass
 
-class InvalidCategoryNameError(Exception):
+class InvalidCategoryNameError(BusinessRuleViolation):
     pass
 
-class CategoryHasProductsError(Exception):
+class CategoryHasProductsError(Conflict):
     pass
 
 def generate_slug(name: str) -> str:
