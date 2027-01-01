@@ -5,6 +5,7 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import BusinessRuleViolation, Forbidden, NotFound
 from app.models.category import Category
 from app.models.product import Product
 from app.models.user import User, UserRole
@@ -20,10 +21,10 @@ SORT_MAPPING = {
     "-created_at": Product.created_at.desc(),
 }
 
-class ProductNotFoundError(Exception):
+class ProductNotFoundError(NotFound):
     pass
 
-class ProductPermissionError(Exception):
+class ProductPermissionError(Forbidden):
     pass
 
 def _ensure_category_exists(db: Session, category_id: uuid.UUID) -> None:
@@ -79,7 +80,7 @@ def update_product(
         
     if "name" in updates:
         if updates["name"] is None:
-            raise ValueError("El nombre no puede ser nulo.")
+            raise BusinessRuleViolation("El nombre no puede ser nulo.")
         updates["name"] = updates["name"].strip()
         
     for field, value in updates.items():

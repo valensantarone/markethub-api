@@ -3,11 +3,12 @@ from collections.abc import Callable
 from typing import Annotated
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.exceptions import Forbidden, Unauthorized
 from app.core.security import decode_token
 from app.models.user import User, UserRole
 
@@ -17,11 +18,7 @@ def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: Annotated[Session, Depends(get_db)]
 ) -> User:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="No se pudieron validar las credenciales.",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    credentials_exception = Unauthorized("No se pudieron validar las credenciales.")
     
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise credentials_exception
@@ -48,10 +45,7 @@ def get_current_user(
         raise credentials_exception
     
     if not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="La cuenta de usuario está inactiva.",
-        )
+        raise Forbidden("La cuenta de usuario está inactiva.")
     
     return user
 
@@ -60,9 +54,6 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 def require_role(*allowed_roles: UserRole) -> Callable[[User], User]:
     def role_checker(current_user: CurrentUser) -> User:
         if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="No tenés permisos para realizar esta acción.",
-            )
+            raise Forbidden("No tenés permisos para realizar esta acción.")
         return current_user
     return role_checker
