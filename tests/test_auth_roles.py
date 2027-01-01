@@ -1,14 +1,18 @@
+import uuid
 from datetime import timedelta
 from typing import Annotated
 
+import jwt
 import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy import func, select
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import CurrentUser, require_role
 from app.core.error_handlers import register_exception_handlers
-from app.core.security import create_access_token, create_refresh_token, create_token
+from app.core.security import ALGORITHM, create_access_token, create_refresh_token, create_token
 from app.main import app
 from app.models.user import User, UserRole
 from app.scripts.create_admin import create_admin_user
@@ -123,17 +127,14 @@ def test_require_role_buyer_seller_admin(client, rbac_client, db_session):
     _, seller_token = _create_user_and_token(client, db_session, "s@ejemplo.com", UserRole.SELLER)
     _, admin_token = _create_user_and_token(client, db_session, "a@ejemplo.com", UserRole.ADMIN)
 
-    # Ruta exclusiva de admin
     assert rbac_client.get("/only-admin", headers={"Authorization": f"Bearer {buyer_token}"}).status_code == 403
     assert rbac_client.get("/only-admin", headers={"Authorization": f"Bearer {seller_token}"}).status_code == 403
     assert rbac_client.get("/only-admin", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 200
 
-    # Ruta permitida para seller o admin
     assert rbac_client.get("/seller-or-admin", headers={"Authorization": f"Bearer {buyer_token}"}).status_code == 403
     assert rbac_client.get("/seller-or-admin", headers={"Authorization": f"Bearer {seller_token}"}).status_code == 200
     assert rbac_client.get("/seller-or-admin", headers={"Authorization": f"Bearer {admin_token}"}).status_code == 200
 
-    # Ruta para cualquier autenticado
     assert rbac_client.get("/any-authenticated", headers={"Authorization": f"Bearer {buyer_token}"}).status_code == 200
 
 
@@ -144,3 +145,23 @@ def test_create_admin_script_success_and_duplicate(db_session):
 
     with pytest.raises(ValueError, match="Ya existe un usuario"):
         create_admin_user(db_session, email="admin@ejemplo.com", password="otra_password123")
+        
+def test_users_me_tampered_and_non_bearer_returns_401(client, db_session):
+    _, token = _create_user_and_token(client, db_session, "tamper@ejemplo.com")
+    tampered = token[:-1] + ("a" if token[-1] != "a" else "b")
+    assert client.get("/users/me", headers={"Authorization": f"Bearer {tampered}"}).status_code == 401
+    assert client.get("/users/me", headers={"Authorization": f"Basic {token}"}).status_code == 401
+def test_users_me_bad_claims_or_deleted_user_returns_401(client):
+    settings = get_settings()
+    no_sub = jwt.encode({"type": "access"}, settings.SECRET_KEY, algorithm=ALGORITHM)
+    bad_uuid = jwt.encode(
+        {"sub": "invalido", "type": "access"},
+        settings.SECRET_KEY,
+        algorithm=ALGORITHM,
+    )
+    missing_user = create_access_token(subject=str(uuid.uuid4()), role="buyer")
+    for tok in (no_sub, bad_uuid, missing_user):
+        assert client.get("/users/me", headers={"Authorization": f"Bearer {tok}"}).status_code == 401
+def test_auth_tests_start_with_clean_database(db_session):
+    total_users = db_session.execute(select(func.count()).select_from(User)).scalar_one()
+    assert total_users == 0
