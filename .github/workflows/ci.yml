@@ -33,4 +33,9 @@ jobs:
           python-version: '3.12'
       - run: pip install -e '.[dev]'
       - run: ruff check .
-      - run: pytest
+      - name: Run full test suite with coverage report
+        run: pytest --cov=app --cov-report=term-missing
+      - name: Enforce >=85% coverage on auth module
+        run: |
+          pytest tests/test_auth_register.py tests/test_auth_login.py tests/test_auth_roles.py tests/test_user_model.py --cov=app --cov-report=
+          coverage report --show-missing --fail-under=85 --include="app/routes/auth.py,app/routes/users.py,app/services/user_service.py,app/schemas/auth.py,app/core/security.py,app/core/deps.py,app/models/user.py"
