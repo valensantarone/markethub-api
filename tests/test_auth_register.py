@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture
@@ -81,3 +82,21 @@ def test_register_short_password_returns_422(client):
         },
     )
     assert response.status_code == 422
+
+def test_register_seller_success_and_password_is_hashed(client, db_session):
+    response = client.post(
+        "/auth/register",
+        json={
+            "email": "Vendedor@Ejemplo.com",
+            "password": "password123",
+            "role": "seller",
+        },
+    )
+    assert response.status_code == 201
+    data = response.json()
+    assert data["email"] == "vendedor@ejemplo.com"
+    assert data["role"] == "seller"
+    user_in_db = db_session.get(User, data["id"])
+    assert user_in_db is not None
+    assert user_in_db.hashed_password != "password123"
+    assert user_in_db.hashed_password.startswith("$argon2")
